@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>拍照识物学英语</title>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:#fff8e6;color:#2b2100;padding:16px 16px 40px}
+  h1{font-size:32px;margin:8px 0 4px}
+  .sub{color:#8a6d1a;font-size:17px;line-height:1.5;margin:0 0 16px}
+  .stage{position:relative;background:#fff;border:3px solid #2b2100;border-radius:20px;box-shadow:6px 6px 0 #ffd23f;overflow:hidden;min-height:220px;display:flex;align-items:center;justify-content:center}
+  .stage img{width:100%;display:block}
+  .empty{padding:48px 20px;text-align:center;color:#8a6d1a;font-size:18px;line-height:1.6}
+  .sticker{position:absolute;transform:translate(-50%,-50%);background:#ffd23f;border:2.5px solid #2b2100;border-radius:999px;padding:6px 14px;font-size:19px;font-weight:700;cursor:pointer;white-space:nowrap;box-shadow:2px 2px 0 rgba(43,33,0,.35);z-index:3}
+  .sticker.on{background:#2b2100;color:#ffd23f}
+  .dot{position:absolute;width:12px;height:12px;border-radius:50%;background:#e63946;border:2px solid #fff;transform:translate(-50%,-50%);z-index:2;pointer-events:none}
+  .btns{display:flex;gap:12px;margin:18px 0}
+  .btn{flex:1;border:3px solid #2b2100;border-radius:16px;padding:16px 8px;font-size:21px;font-weight:800;text-align:center;cursor:pointer;background:#fff;box-shadow:4px 4px 0 #2b2100}
+  .btn.main{background:#ffd23f}
+  .btn:active{transform:translate(2px,2px);box-shadow:2px 2px 0 #2b2100}
+  #status{font-size:17px;color:#8a6d1a;min-height:26px;margin:4px 0 10px}
+  .card{background:#fff;border:2.5px solid #2b2100;border-radius:18px;padding:16px;margin:12px 0;box-shadow:4px 4px 0 #ffe9a8}
+  .word{font-size:34px;font-weight:800}
+  .phon{font-size:19px;color:#8a6d1a;margin-left:10px}
+  .zh{font-size:22px;margin:4px 0}
+  .def,.ex{font-size:17px;line-height:1.55;color:#444;margin:8px 0}
+  .tag{display:inline-block;font-size:13px;background:#fff3c4;border:1.5px solid #d9a400;border-radius:999px;padding:2px 10px;color:#8a6d1a;vertical-align:middle}
+  .speak{float:right;width:56px;height:56px;border-radius:50%;border:3px solid #2b2100;background:#ffd23f;font-size:24px;cursor:pointer}
+  .mini{border:2px solid #2b2100;background:#ffd23f;border-radius:999px;padding:4px 14px;font-size:15px;font-weight:700;cursor:pointer;margin-left:8px}
+  .note{font-size:15px;color:#8a6d1a;line-height:1.6;margin-top:20px}
+  input[type=file]{display:none}
+</style>
+</head>
+<body>
+<h1>拍一张身边的东西</h1>
+<p class="sub">自动认出物体，点照片上的黄色贴纸就能听英文发音。</p>
+
+<div class="stage" id="stage">
+  <div class="empty" id="empty">还没有照片<br>点下面「拍照」或「从相册选」开始</div>
+  <img id="photo" alt="" style="display:none">
+</div>
+
+<div class="btns">
+  <label class="btn main" for="cam">📷 拍照</label>
+  <label class="btn" for="alb">🖼 从相册选</label>
+</div>
+<input type="file" id="cam" accept="image/*" capture="environment">
+<input type="file" id="alb" accept="image/*">
+
+<div id="status"></div>
+<div id="cards"></div>
+
+<p class="note">说明：这是公开网页版，识别在你的手机浏览器里完成，能认约 80 种常见物体（人、猫、狗、椅子、杯子、书、手机、汽车等），认不了太细的东西。单词音标和释义来自 freeDictionaryAPI，发音优先真人录音，实在没有才用机器音并会标注。照片不会上传到服务器。</p>
+
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.17.0/dist/tf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js"></script>
+<script>
+const ZH={person:"人",bicycle:"自行车",car:"汽车",motorcycle:"摩托车",airplane:"飞机",bus:"公交车",train:"火车",truck:"卡车",boat:"船","traffic light":"红绿灯","fire hydrant":"消防栓","stop sign":"停车标志","parking meter":"停车计时器",bench:"长椅",bird:"鸟",cat:"猫",dog:"狗",horse:"马",sheep:"羊",cow:"牛",elephant:"大象",bear:"熊",zebra:"斑马",giraffe:"长颈鹿",backpack:"背包",umbrella:"雨伞",handbag:"手提包",tie:"领带",suitcase:"行李箱",frisbee:"飞盘",skis:"滑雪板",snowboard:"单板滑雪板","sports ball":"球",kite:"风筝","baseball bat":"棒球棒","baseball glove":"棒球手套",skateboard:"滑板",surfboard:"冲浪板","tennis racket":"网球拍",bottle:"瓶子","wine glass":"酒杯",cup:"杯子",fork:"叉子",knife:"刀",spoon:"勺子",bowl:"碗",banana:"香蕉",apple:"苹果",sandwich:"三明治",orange:"橙子",broccoli:"西兰花",carrot:"胡萝卜","hot dog":"热狗",pizza:"披萨",donut:"甜甜圈",cake:"蛋糕",chair:"椅子",couch:"沙发","potted plant":"盆栽",bed:"床","dining table":"餐桌",toilet:"马桶",tv:"电视",laptop:"笔记本电脑",mouse:"鼠标",remote:"遥控器",keyboard:"键盘","cell phone":"手机",microwave:"微波炉",oven:"烤箱",toaster:"烤面包机",sink:"水槽",refrigerator:"冰箱",book:"书",clock:"时钟",vase:"花瓶",scissors:"剪刀","teddy bear":"泰迪熊","hair drier":"吹风机",toothbrush:"牙刷"};
+const stage=document.getElementById('stage'),img=document.getElementById('photo'),empty=document.getElementById('empty'),
+statusEl=document.getElementById('status'),cards=document.getElementById('cards');
+let model=null,items=[];
+
+async function loadModel(){
+  if(model)return model;
+  statusEl.textContent='正在加载识别模型，第一次会有点慢…';
+  model=await cocoSsd.load();
+  return model;
+}
+function speak(text){
+  const u=new SpeechSynthesisUtterance(text);u.lang='en-US';u.rate=.92;
+  const v=speechSynthesis.getVoices().filter(v=>v.lang.startsWith('en'));
+  const best=v.find(v=>/natural|neural|google us english|samantha/i.test(v.name))||v[0];
+  if(best)u.voice=best;
+  speechSynthesis.cancel();speechSynthesis.speak(u);
+}
+function playWord(it){
+  const urls=[];
+  if(it.audio)urls.push(it.audio);
+  urls.push('https://dict.youdao.com/dictvoice?audio='+encodeURIComponent(it.word)+'&type=2');
+  let i=0;
+  const tryNext=()=>{
+    if(i>=urls.length){speak(it.word);it.voiceTag.textContent='机器音';return;}
+    const a=new Audio(urls[i++]);
+    a.onerror=tryNext;
+    a.play().then(()=>{it.voiceTag.textContent='真人发音';}).catch(tryNext);
+  };
+  tryNext();
+}
+async function lookup(word){
+  const out={phon:'',def:'',ex:'',audio:''};
+  try{
+    const r=await fetch('https://api.dictionaryapi.dev/api/v2/entries/en/'+encodeURIComponent(word));
+    if(!r.ok)return out;
+    const d=(await r.json())[0];
+    out.phon=d.phonetic||(d.phonetics.find(p=>p.text)||{}).text||'';
+    const au=d.phonetics.find(p=>p.audio);
+    if(au)out.audio=au.audio.startsWith('//')?'https:'+au.audio:au.audio;
+    for(const m of d.meanings){for(const df of m.definitions){
+      if(!out.def)out.def=df.definition;
+      if(df.example&&!out.ex)out.ex=df.example;
+    }}
+  }catch(e){}
+  return out;
+}
+function layout(){
+  const W=stage.clientWidth,H=stage.clientHeight,placed=[];
+  items.forEach(it=>{
+    let x=it.cx*W,y=it.cy*H;
+    const w=it.el.offsetWidth,h=it.el.offsetHeight;
+    x=Math.max(w/2+4,Math.min(W-w/2-4,x));
+    y=Math.max(h/2+4,Math.min(H-h/2-4,y));
+    for(let t=0;t<40;t++){
+      const hit=placed.some(p=>Math.abs(p.x-x)<(p.w+w)/2+6&&Math.abs(p.y-y)<(p.h+h)/2+6);
+      if(!hit)break;
+      y+=h+8;
+      if(y>H-h/2-4){y=h/2+4;x+=w/2+30;if(x>W-w/2-4)x=w/2+4;}
+    }
+    placed.push({x,y,w,h});
+    it.el.style.left=x+'px';it.el.style.top=y+'px';
+  });
+}
+async function recognize(file){
+  if(!file)return;
+  const url=URL.createObjectURL(file);
+  await new Promise(res=>{img.onload=res;img.src=url;});
+  empty.style.display='none';img.style.display='block';
+  stage.querySelectorAll('.sticker,.dot').forEach(e=>e.remove());
+  cards.innerHTML='';items=[];
+  const t0=Date.now();
+  const timer=setInterval(()=>{statusEl.textContent='正在识别… 已等待 '+Math.round((Date.now()-t0)/1000)+' 秒';},500);
+  try{
+    const m=await loadModel();
+    const preds=await m.detect(img);
+    clearInterval(timer);
+    const seen=new Set(),list=[];
+    for(const p of preds){
+      if(p.score<0.5||seen.has(p.class))continue;
+      seen.add(p.class);list.push(p);
+      if(list.length>=8)break;
+    }
+    if(!list.length){statusEl.textContent='没认出清楚的物体，换一张物体大一点、清楚一点的照片试试。';return;}
+    statusEl.textContent='认出了 '+list.length+' 个单词，点贴纸听发音。';
+    for(const p of list){
+      const word=p.class;
+      const cx=(p.bbox[0]+p.bbox[2]/2)/img.naturalWidth;
+      const cy=(p.bbox[1]+p.bbox[3]/2)/img.naturalHeight;
+      const dot=document.createElement('div');dot.className='dot';
+      dot.style.left=(cx*100)+'%';dot.style.top=(cy*100)+'%';stage.appendChild(dot);
+      const el=document.createElement('button');el.className='sticker';el.textContent=word+' 🔊';
+      stage.appendChild(el);
+      const card=document.createElement('div');card.className='card';
+      card.innerHTML='<button class="speak">🔊</button><span class="word">'+word+'</span><span class="phon"></span> <span class="tag">发音</span>'+
+        '<div class="zh">'+(ZH[word]||'')+'</div><div class="def">正在查词典…</div><div class="ex"></div>';
+      cards.appendChild(card);
+      const it={word,cx,cy,el,voiceTag:card.querySelector('.tag'),audio:''};
+      items.push(it);
+      const play=()=>{document.querySelectorAll('.sticker').forEach(s=>s.classList.remove('on'));el.classList.add('on');playWord(it);};
+      el.onclick=play;card.querySelector('.speak').onclick=play;
+      lookup(word).then(d=>{
+        it.audio=d.audio;
+        card.querySelector('.phon').textContent=d.phon;
+        card.querySelector('.def').innerHTML=d.def?d.def+'<button class="mini">读释义</button>':'词典里没查到释义。';
+        const ex=d.ex||('This is a '+word+'.');
+        card.querySelector('.ex').innerHTML='例句：'+ex+'<button class="mini">读例句</button>';
+        const btns=card.querySelectorAll('.mini');
+        if(btns[0]&&d.def)btns[0].onclick=()=>speak(d.def);
+        const exBtn=card.querySelector('.ex .mini');if(exBtn)exBtn.onclick=()=>speak(ex);
+      });
+    }
+    requestAnimationFrame(layout);
+  }catch(e){
+    clearInterval(timer);
+    statusEl.textContent='识别失败了，可能是网络没加载好模型，刷新页面再试一次。';
+  }
+}
+document.getElementById('cam').addEventListener('change',e=>recognize(e.target.files[0]));
+document.getElementById('alb').addEventListener('change',e=>recognize(e.target.files[0]));
+window.addEventListener('resize',layout);
+if('speechSynthesis' in window)speechSynthesis.getVoices();
+</script>
+</body>
+</html>
